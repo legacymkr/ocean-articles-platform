@@ -62,6 +62,7 @@ export class ArticleService {
 
   /**
    * Get translated tag names for a given language with fallback to original names
+   * @deprecated Use formatTags with pre-fetched translations to avoid N+1 queries
    */
   private static async getTranslatedTags(tagIds: string[], languageCode: string) {
     if (!db || !tagIds.length) return [];
@@ -86,6 +87,41 @@ export class ArticleService {
       console.error("Error fetching translated tags:", error);
       return [];
     }
+  }
+
+  /**
+   * Resolve language code from ID with default fallback
+   * Ensures consistent tag translation filtering across service methods
+   */
+  private static async getLanguageCodeById(languageId: string): Promise<string> {
+    if (!db) return "en";
+    const language = await db.language.findUnique({
+      where: { id: languageId },
+    });
+    return language?.code || "en";
+  }
+
+  /**
+   * Synchronously format tag translations pre-fetched via Prisma include blocks
+   * Eliminates N+1 query patterns in article retrieval methods
+   */
+  private static formatTags(articleTags: any[], languageCode: string) {
+    if (!articleTags) return [];
+
+    return articleTags.map(at => {
+      const tag = at.tag;
+      if (!tag) return null;
+
+      // Use translation if it matches languageCode, or fallback to the first available translation or tag name
+      const translation = tag.translations?.find((t: any) => t.languageCode === languageCode) || tag.translations?.[0];
+
+      return {
+        id: tag.id,
+        name: translation?.name || tag.name || 'Unnamed Tag',
+        color: tag.color || '#6366f1',
+        slug: tag.slug,
+      };
+    }).filter((tag): tag is NonNullable<typeof tag> => !!tag && tag.name !== 'Unnamed Tag');
   }
   /**
    * Create a new article
@@ -177,7 +213,13 @@ export class ArticleService {
         originalLanguage: true,
         tags: {
           include: {
-            tag: true,
+            tag: {
+              include: {
+                translations: {
+                  where: { languageCode },
+                },
+              },
+            },
           },
         },
       },
@@ -198,7 +240,13 @@ export class ArticleService {
               originalLanguage: true,
               tags: {
                 include: {
-                  tag: true,
+                  tag: {
+                    include: {
+                      translations: {
+                        where: { languageCode },
+                      },
+                    },
+                  },
                 },
               },
             },
@@ -224,13 +272,12 @@ export class ArticleService {
 
     if (!article) return null as any;
 
-    // Get translated tags for this language
-    const tagIds = (article as any).tags.map((at: any) => at.tag.id);
-    const translatedTags = await this.getTranslatedTags(tagIds, languageCode);
+    // Format tags using pre-fetched translations to avoid N+1 queries
+    const formattedTags = ArticleService.formatTags((article as any).tags, languageCode);
 
     return {
       ...article,
-      tags: translatedTags,
+      tags: formattedTags,
       readTime: ArticleService.computeReadTimeFromHtml((article as any).content),
     } as any;
   }
@@ -318,7 +365,13 @@ export class ArticleService {
           originalLanguage: true,
           tags: {
             include: {
-              tag: true,
+              tag: {
+                include: {
+                  translations: {
+                    where: { languageCode },
+                  },
+                },
+              },
             },
           },
           translations: {
@@ -335,7 +388,7 @@ export class ArticleService {
       db.article.count({ where }),
     ]);
 
-    // Process articles to use translation data if available
+    // Process articles to use translation data and format tags synchronously
     const processedArticles = articles.map((article) => {
       const translation = article.translations[0];
       const base = translation
@@ -350,6 +403,7 @@ export class ArticleService {
         : article;
       return {
         ...base,
+        tags: ArticleService.formatTags(article.tags, languageCode),
         readTime: ArticleService.computeReadTimeFromHtml((base as any).content),
       } as any;
     });
@@ -569,6 +623,9 @@ export class ArticleService {
       return null;
     }
 
+    // Get language code for tag translations
+    const languageCode = languageId ? await this.getLanguageCodeById(languageId) : "en";
+
     const article = await db.article.findUnique({
       where: { id: articleId },
       include: {
@@ -576,7 +633,13 @@ export class ArticleService {
         originalLanguage: true,
         tags: {
           include: {
-            tag: true,
+            tag: {
+              include: {
+                translations: {
+                  where: { languageCode },
+                },
+              },
+            },
           },
         },
         translations: languageId
@@ -598,18 +661,8 @@ export class ArticleService {
       return null;
     }
 
-    // Get language code for tag translations
-    let languageCode = "en";
-    if (languageId) {
-      const language = await db.language.findUnique({
-        where: { id: languageId },
-      });
-      languageCode = language?.code || "en";
-    }
-
-    // Get translated tags for this language
-    const tagIds = article.tags.map((at) => at.tag.id);
-    const translatedTags = await this.getTranslatedTags(tagIds, languageCode);
+    // Format tags using pre-fetched translations to avoid N+1 queries
+    const formattedTags = ArticleService.formatTags(article.tags, languageCode);
 
     // If a specific language is requested and there's a translation, use it
     if (languageId && article.translations.length > 0) {
@@ -622,13 +675,13 @@ export class ArticleService {
         metaTitle: translation.metaTitle,
         metaDescription: translation.metaDescription,
         keywords: translation.keywords,
-        tags: translatedTags,
+        tags: formattedTags,
         readTime: ArticleService.computeReadTimeFromHtml(translation.content || undefined),
       } as any;
     }
     return {
       ...article,
-      tags: translatedTags,
+      tags: formattedTags,
       readTime: ArticleService.computeReadTimeFromHtml(article.content || undefined),
     } as any;
   }
@@ -670,6 +723,9 @@ export class ArticleService {
       where.status = status.toUpperCase() as "DRAFT" | "PUBLISHED";
     }
 
+    // Get language code for tag translations
+    const languageCode = await this.getLanguageCodeById(languageId);
+
     const [articles, total] = await Promise.all([
       db.article.findMany({
         where,
@@ -681,7 +737,13 @@ export class ArticleService {
           originalLanguage: true,
           tags: {
             include: {
-              tag: true,
+              tag: {
+                include: {
+                  translations: {
+                    where: { languageCode },
+                  },
+                },
+              },
             },
           },
           translations: {
@@ -695,38 +757,26 @@ export class ArticleService {
       db.article.count({ where }),
     ]);
 
-    // Get language code for tag translations
-    const language = await db.language.findUnique({
-      where: { id: languageId },
+    // Process articles to use translation data and format tags synchronously
+    const processedArticles = articles.map((article) => {
+      const translation = article.translations[0];
+      const base = translation
+        ? {
+            ...article,
+            title: translation.title,
+            excerpt: translation.excerpt,
+            metaTitle: translation.metaTitle,
+            metaDescription: translation.metaDescription,
+            keywords: translation.keywords,
+          }
+        : article;
+
+      return {
+        ...base,
+        tags: ArticleService.formatTags(article.tags, languageCode),
+        readTime: ArticleService.computeReadTimeFromHtml((base as any).content),
+      } as any;
     });
-    const languageCode = language?.code || "en";
-
-    // Process articles to use translation data if available
-    const processedArticles = await Promise.all(
-      articles.map(async (article) => {
-        const translation = article.translations[0];
-        const base = translation
-          ? {
-              ...article,
-              title: translation.title,
-              excerpt: translation.excerpt,
-              metaTitle: translation.metaTitle,
-              metaDescription: translation.metaDescription,
-              keywords: translation.keywords,
-            }
-          : article;
-
-        // Get translated tags for this language
-        const tagIds = article.tags.map((at) => at.tag.id);
-        const translatedTags = await this.getTranslatedTags(tagIds, languageCode);
-
-        return {
-          ...base,
-          tags: translatedTags,
-          readTime: ArticleService.computeReadTimeFromHtml((base as any).content),
-        } as any;
-      })
-    );
 
     return {
       articles: processedArticles,
@@ -837,7 +887,13 @@ export class ArticleService {
             originalLanguage: true,
             tags: {
               include: {
-                tag: true,
+                tag: {
+                  include: {
+                    translations: {
+                      where: { languageCode },
+                    },
+                  },
+                },
               },
             },
             translations: {
@@ -871,35 +927,29 @@ export class ArticleService {
       };
     }
 
-      // Process articles to include translation data and translated tags
-      const processedArticles = await Promise.all(
-        articles.map(async (article) => {
-          const translation = article.translations[0];
-          
-          // Use translation data if available, otherwise use original
-          const finalTitle = translation?.title || article.title;
-          const finalExcerpt = translation?.excerpt || article.excerpt;
-          const finalContent = translation?.content || article.content;
-          
-          // Get translated tags for this language
-          const tagIds = article.tags.map((at) => at.tag.id);
-          const translatedTags = await this.getTranslatedTags(tagIds, languageCode);
-          
-          return {
-            id: article.id,
-            title: finalTitle,
-            slug: article.slug,
-            excerpt: finalExcerpt || "",
-            content: finalContent || "",
-            coverUrl: article.coverUrl,
-            status: article.status,
-            publishedAt: article.publishedAt?.toISOString() || new Date().toISOString(),
-            author: article.author,
-            tags: translatedTags,
-            readTime: this.computeReadTimeFromHtml(finalContent || undefined),
-          };
-        })
-      );
+      // Process articles to include translation data and format tags synchronously
+      const processedArticles = articles.map((article) => {
+        const translation = article.translations[0];
+
+        // Use translation data if available, otherwise use original
+        const finalTitle = translation?.title || article.title;
+        const finalExcerpt = translation?.excerpt || article.excerpt;
+        const finalContent = translation?.content || article.content;
+
+        return {
+          id: article.id,
+          title: finalTitle,
+          slug: article.slug,
+          excerpt: finalExcerpt || "",
+          content: finalContent || "",
+          coverUrl: article.coverUrl,
+          status: article.status,
+          publishedAt: article.publishedAt?.toISOString() || new Date().toISOString(),
+          author: article.author,
+          tags: ArticleService.formatTags(article.tags, languageCode),
+          readTime: ArticleService.computeReadTimeFromHtml(finalContent || undefined),
+        };
+      });
 
     return {
       articles: processedArticles,
