@@ -10,6 +10,7 @@ import { CTABar } from "@/components/cta-bar";
 import { formatDate } from "@/lib/date";
 import { t, type SupportedLang } from "@/lib/i18n";
 import Link from "next/link";
+import { OptimizedImage } from "@/components/optimized-image";
 
 interface Article {
   id: string;
@@ -22,15 +23,15 @@ interface Article {
     name: string;
   };
   tags: Array<{
-    tag: {
-      name: string;
-    };
+    id: string;
+    name: string;
+    color?: string;
   }>;
 }
 
 export default function LanguageHome() {
   const params = useParams();
-  const currentLang = (params?.lang as string || "en") as SupportedLang;
+  const currentLang = ((params?.lang as string) || "en") as SupportedLang;
   const [latestArticles, setLatestArticles] = useState<Article[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -69,7 +70,7 @@ export default function LanguageHome() {
         {/* Animated Background */}
         <div className="absolute inset-0 bg-gradient-to-br from-background via-primary/5 to-secondary/10">
           <div className="absolute top-1/4 left-1/4 w-96 h-96 rounded-full bg-primary/10 blur-3xl animate-pulse" />
-          <div 
+          <div
             className="absolute bottom-1/4 right-1/4 w-80 h-80 rounded-full bg-secondary/10 blur-2xl animate-pulse"
             style={{ animationDelay: "2s" }}
           />
@@ -128,9 +129,7 @@ export default function LanguageHome() {
                   <CardTitle className="text-xl font-heading text-glow-primary">
                     {t(currentLang, "oceanDepths")}
                   </CardTitle>
-                  <CardDescription>
-                    {t(currentLang, "oceanDepthsDesc")}
-                  </CardDescription>
+                  <CardDescription>{t(currentLang, "oceanDepthsDesc")}</CardDescription>
                 </CardHeader>
               </Card>
             </ScrollReveal>
@@ -144,9 +143,7 @@ export default function LanguageHome() {
                   <CardTitle className="text-xl font-heading text-glow-primary">
                     {t(currentLang, "oceanMysteries")}
                   </CardTitle>
-                  <CardDescription>
-                    {t(currentLang, "oceanMysteriesDesc")}
-                  </CardDescription>
+                  <CardDescription>{t(currentLang, "oceanMysteriesDesc")}</CardDescription>
                 </CardHeader>
               </Card>
             </ScrollReveal>
@@ -160,9 +157,7 @@ export default function LanguageHome() {
                   <CardTitle className="text-xl font-heading text-glow-primary">
                     {t(currentLang, "scientificResearch")}
                   </CardTitle>
-                  <CardDescription>
-                    {t(currentLang, "scientificResearchDesc")}
-                  </CardDescription>
+                  <CardDescription>{t(currentLang, "scientificResearchDesc")}</CardDescription>
                 </CardHeader>
               </Card>
             </ScrollReveal>
@@ -192,10 +187,7 @@ export default function LanguageHome() {
             <ScrollReveal delay={200}>
               <Card className="glass-card">
                 <CardContent className="p-8 text-center">
-                  <div 
-                    className="text-muted-foreground"
-                    dir={currentLang === "ar" ? "rtl" : "ltr"}
-                  >
+                  <div className="text-muted-foreground" dir={currentLang === "ar" ? "rtl" : "ltr"}>
                     {t(currentLang, "noLatestArticles")}
                   </div>
                 </CardContent>
@@ -205,15 +197,18 @@ export default function LanguageHome() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
               {latestArticles.map((article, index) => (
                 <ScrollReveal key={article.id} delay={200 + index * 100}>
-                  <Card className={`glass-card hover:border-primary/50 transition-all duration-300 group ${
-                    index === 0 ? 'ring-2 ring-primary/50 shadow-lg shadow-primary/20' : ''
-                  }`}>
+                  <Card
+                    className={`glass-card hover:border-primary/50 transition-all duration-300 group ${
+                      index === 0 ? "ring-2 ring-primary/50 shadow-lg shadow-primary/20" : ""
+                    }`}
+                  >
                     <CardHeader className="p-0">
                       {article.coverUrl ? (
-                        <div className="aspect-video bg-muted rounded-t-lg overflow-hidden">
-                          <img
+                        <div className="aspect-video bg-muted rounded-t-lg overflow-hidden relative">
+                          <OptimizedImage
                             src={article.coverUrl}
                             alt={article.title}
+                            useCase="card"
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                           />
                         </div>
@@ -225,18 +220,28 @@ export default function LanguageHome() {
                     </CardHeader>
                     <CardContent className="p-6">
                       <div className="flex flex-wrap gap-2 mb-3">
-                        {article.tags?.slice(0, 2).map((tagRelation, idx) => (
+                        {article.tags?.slice(0, 2).map((tag, idx) => (
                           <span
-                            key={tagRelation?.tag?.name || idx}
+                            key={tag?.id || idx}
                             className="px-2 py-1 bg-primary/10 text-primary text-xs rounded-full"
+                            style={
+                              tag?.color
+                                ? {
+                                    backgroundColor: `${tag.color}20`,
+                                    color: tag.color,
+                                  }
+                                : {}
+                            }
                           >
-                            {tagRelation?.tag?.name || 'Tag'}
+                            {tag?.name || "Tag"}
                           </span>
                         )) || []}
                       </div>
-                      <CardTitle className={`text-lg mb-2 line-clamp-2 group-hover:text-primary transition-colors ${
-                        index === 0 ? 'text-primary text-glow-primary' : ''
-                      }`}>
+                      <CardTitle
+                        className={`text-lg mb-2 line-clamp-2 group-hover:text-primary transition-colors ${
+                          index === 0 ? "text-primary text-glow-primary" : ""
+                        }`}
+                      >
                         {article.title}
                       </CardTitle>
                       {article.excerpt && (
@@ -245,11 +250,15 @@ export default function LanguageHome() {
                         </p>
                       )}
                       <div className="flex items-center justify-between text-xs text-muted-foreground">
-                        <span>{article.author?.name || 'Author'}</span>
+                        <span>{article.author?.name || "Author"}</span>
                         <span>{formatDate(article.publishedAt)}</span>
                       </div>
-                      <Link 
-                        href={currentLang === "en" ? `/articles/${article.slug}` : `/${currentLang}/articles/${article.slug}`}
+                      <Link
+                        href={
+                          currentLang === "en"
+                            ? `/articles/${article.slug}`
+                            : `/${currentLang}/articles/${article.slug}`
+                        }
                         className="mt-4 inline-block"
                       >
                         <Button variant="ghost" size="sm" className="w-full">
@@ -276,7 +285,7 @@ export default function LanguageHome() {
       </section>
 
       {/* CTA Section */}
-      <CTABar 
+      <CTABar
         title={t(currentLang, "exploreTheDepths")}
         description={t(currentLang, "discoverOceanSecrets")}
         buttonText={t(currentLang, "beginJourney")}
