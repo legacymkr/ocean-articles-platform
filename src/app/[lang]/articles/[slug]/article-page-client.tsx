@@ -50,11 +50,13 @@ export function ArticlePageClient({ initialData, lang, slug }: ArticlePageClient
     excerpt: article.excerpt || "",
     content: article.content || "",
     publishedAt: article.publishedAt || new Date().toISOString(),
-    language: { code: "en", name: "English", nativeName: "English", isRTL: false }
+    language: { code: "en", name: "English", nativeName: "English", isRTL: false },
   };
 
   const textDirection = getTextDirection(lang);
-  const publishedDate = displayContent.publishedAt ? new Date(displayContent.publishedAt) : new Date();
+  const publishedDate = displayContent.publishedAt
+    ? new Date(displayContent.publishedAt)
+    : new Date();
 
   return (
     <div className="min-h-screen pt-24" dir={textDirection}>
@@ -66,7 +68,9 @@ export function ArticlePageClient({ initialData, lang, slug }: ArticlePageClient
               <div className="flex items-center gap-2 mb-4">
                 <Globe className="h-4 w-4 text-muted-foreground" />
                 <span className="text-sm text-muted-foreground">
-                  {translation.language?.nativeName || translation.language?.name || 'Unknown Language'}
+                  {translation.language?.nativeName ||
+                    translation.language?.name ||
+                    "Unknown Language"}
                 </span>
                 {translation.language?.isRTL && (
                   <Badge variant="outline" className="text-xs">
@@ -99,30 +103,33 @@ export function ArticlePageClient({ initialData, lang, slug }: ArticlePageClient
             {/* Tags */}
             {article.tags && article.tags.length > 0 && (
               <div className="flex flex-wrap gap-2 mt-6">
-                {article.tags.map((tagItem: any, index: number) => {
-                  // Handle the nested tag structure from Prisma
-                  const tag = tagItem.tag || tagItem;
-                  if (!tag || !tag.name) {
-                    return null;
-                  }
+                {article.tags
+                  .map((tag: any, index: number) => {
+                    if (!tag || !tag.name) {
+                      return null;
+                    }
 
-                  return (
-                    <Badge
-                      key={tag.id || `tag-${index}`}
-                      variant="outline"
-                      style={tag.color ? {
-                        backgroundColor: `${tag.color}20`,
-                        color: tag.color,
-                        borderColor: `${tag.color}40`
-                      } : {}}
-                    >
-                      {tag.name}
-                    </Badge>
-                  );
-                }).filter(Boolean)}
+                    return (
+                      <Badge
+                        key={tag.id || `tag-${index}`}
+                        variant="outline"
+                        style={
+                          tag.color
+                            ? {
+                                backgroundColor: `${tag.color}20`,
+                                color: tag.color,
+                                borderColor: `${tag.color}40`,
+                              }
+                            : {}
+                        }
+                      >
+                        {tag.name}
+                      </Badge>
+                    );
+                  })
+                  .filter(Boolean)}
               </div>
             )}
-
           </header>
         </ScrollReveal>
 
@@ -139,11 +146,15 @@ export function ArticlePageClient({ initialData, lang, slug }: ArticlePageClient
         {/* Related Articles */}
         <RelatedArticles
           currentArticleId={article.id}
-          currentArticleTags={article.tags?.map((tag: any) => ({
-            id: tag?.id || '',
-            name: tag?.name || 'Tag',
-            color: tag?.color || undefined
-          })).filter((tag: any) => tag.id) || []}
+          currentArticleTags={
+            article.tags
+              ?.map((tag: any) => ({
+                id: tag?.id || "",
+                name: tag?.name || "Tag",
+                color: tag?.color || undefined,
+              }))
+              .filter((tag: any) => tag.id) || []
+          }
           language={lang}
         />
       </article>

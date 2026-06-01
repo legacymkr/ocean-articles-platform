@@ -261,7 +261,12 @@ export async function POST(request: NextRequest) {
         updatedAt: new Date().toISOString(),
         publishedAt: createData.status === ArticleStatus.PUBLISHED ? new Date().toISOString() : null,
         author: { name: "Admin User" },
-        tags: validatedData.tags?.map((tag: string) => ({ tag: { name: tag } })) || [],
+        tags: validatedData.tags?.map((tagName: string) => ({
+          id: `mock-${tagName}`,
+          name: tagName,
+          color: "#6366f1",
+          slug: tagName.toLowerCase().replace(/\s+/g, '-')
+        })) || [],
         originalLanguage: { code: "en", name: "English" },
         translations: [],
       };

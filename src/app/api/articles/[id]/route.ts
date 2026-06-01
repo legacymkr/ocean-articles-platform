@@ -166,7 +166,12 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         updatedAt: new Date().toISOString(),
         publishedAt: updateData.status === "PUBLISHED" ? new Date().toISOString() : null,
         author: { name: "Admin User" },
-        tags: tags?.map((tag: string) => ({ tag: { name: tag } })) || [],
+        tags: tags?.map((tagName: string) => ({
+          id: `mock-${tagName}`,
+          name: tagName,
+          color: "#6366f1",
+          slug: tagName.toLowerCase().replace(/\s+/g, '-')
+        })) || [],
         originalLanguage: { code: "en", name: "English" },
         translations: [],
       };
