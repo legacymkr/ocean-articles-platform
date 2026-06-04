@@ -34,8 +34,8 @@ export default function ArticlesPage() {
     const tagSet = new Set<string>();
     articles.forEach((article) => {
       article.tags.forEach((tag) => {
-        if (tag.tag?.name) {
-          tagSet.add(tag.tag.name);
+        if (tag.name) {
+          tagSet.add(tag.name);
         }
       });
     });
@@ -50,7 +50,7 @@ export default function ArticlesPage() {
         article.excerpt.toLowerCase().includes(searchTerm.toLowerCase());
 
       const matchesTag =
-        selectedTag === "all" || article.tags.some((tag) => tag.tag?.name === selectedTag);
+        selectedTag === "all" || article.tags.some((tag) => tag.name === selectedTag);
 
       // Placeholder: when API provides locale-filtered lists, this will be inherent
       const matchesLang = true;
@@ -226,7 +226,7 @@ export default function ArticlesPage() {
                               <div className="flex flex-wrap gap-1">
                                 {article.tags.slice(0, 3).map((tag, tagIndex) => (
                                   <Badge key={tagIndex} variant="secondary" className="text-xs">
-                                    {tag.tag?.name || 'Unknown Tag'}
+                                    {tag.name || "Unknown Tag"}
                                   </Badge>
                                 ))}
                                 {article.tags.length > 3 && (

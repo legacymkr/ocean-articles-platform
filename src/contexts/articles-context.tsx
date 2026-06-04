@@ -18,9 +18,7 @@ export interface Article {
     name: string;
   };
   tags: Array<{
-    tag: {
-      name: string;
-    };
+    name: string;
   }>;
   metaTitle?: string;
   metaDescription?: string;

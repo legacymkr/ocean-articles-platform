@@ -15,9 +15,7 @@ export interface WebsiteArticle {
     name: string;
   };
   tags: Array<{
-    tag: {
-      name: string;
-    };
+    name: string;
   }>;
   readTime?: number;
 }

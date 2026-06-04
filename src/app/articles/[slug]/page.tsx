@@ -26,9 +26,7 @@ interface Article {
     name: string;
   };
   tags: Array<{
-    tag: {
-      name: string;
-    };
+    name: string;
   }>;
   metaTitle?: string;
   metaDescription?: string;
@@ -198,7 +196,7 @@ export default function ArticlePage({ params }: ArticlePageProps) {
                   <div className="flex flex-wrap gap-2">
                     {article.tags.map((tag, index) => (
                       <Badge key={index} variant="secondary">
-                        {tag.tag?.name || 'Unknown Tag'}
+                        {tag.name || "Unknown Tag"}
                       </Badge>
                     ))}
                   </div>

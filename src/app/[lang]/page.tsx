@@ -22,9 +22,7 @@ interface Article {
     name: string;
   };
   tags: Array<{
-    tag: {
-      name: string;
-    };
+    name: string;
   }>;
 }
 
@@ -225,12 +223,12 @@ export default function LanguageHome() {
                     </CardHeader>
                     <CardContent className="p-6">
                       <div className="flex flex-wrap gap-2 mb-3">
-                        {article.tags?.slice(0, 2).map((tagRelation, idx) => (
+                        {article.tags?.slice(0, 2).map((tag, idx) => (
                           <span
-                            key={tagRelation?.tag?.name || idx}
+                            key={tag?.name || idx}
                             className="px-2 py-1 bg-primary/10 text-primary text-xs rounded-full"
                           >
-                            {tagRelation?.tag?.name || 'Tag'}
+                            {tag?.name || "Tag"}
                           </span>
                         )) || []}
                       </div>

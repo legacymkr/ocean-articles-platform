@@ -23,9 +23,7 @@ interface Article {
     name: string;
   };
   tags: Array<{
-    tag: {
-      name: string;
-    };
+    name: string;
   }>;
   excerpt: string | null;
   readTime?: number;
@@ -71,7 +69,7 @@ export default function ArticlesPage() {
     const matchesSearch =
       article.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
       article.excerpt?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      article.tags.some((tag) => tag.tag?.name?.toLowerCase().includes(searchTerm.toLowerCase()));
+      article.tags.some((tag) => tag.name?.toLowerCase().includes(searchTerm.toLowerCase()));
 
     // Status filter
     const matchesStatus =
@@ -310,7 +308,7 @@ export default function ArticlesPage() {
                           <div className="flex flex-wrap gap-1">
                             {article.tags.map((tag, tagIndex) => (
                               <Badge key={tagIndex} variant="secondary" className="text-xs">
-                                {tag.tag?.name || 'Unknown Tag'}
+                                {tag.name || "Unknown Tag"}
                               </Badge>
                             ))}
                           </div>
