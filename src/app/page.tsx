@@ -289,7 +289,7 @@ export default function Home() {
                                 key={tagIndex}
                                 className="text-xs px-2 py-1 bg-primary/20 text-primary rounded-full"
                               >
-                                {tag?.tag?.name || tag?.name || 'Tag'}
+                                {tag?.name || "Tag"}
                               </span>
                             ))}
                             {article.tags.length > 2 && (
