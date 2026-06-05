@@ -1,5 +1,6 @@
 "use client";
 
+import React, { memo } from "react";
 import { useScrollReveal } from "@/lib/hooks/use-scroll-reveal";
 
 interface ScrollRevealProps {
@@ -8,7 +9,11 @@ interface ScrollRevealProps {
   className?: string;
 }
 
-export function ScrollReveal({ children, delay = 0, className = "" }: ScrollRevealProps) {
+export const ScrollReveal = memo(function ScrollReveal({
+  children,
+  delay = 0,
+  className = "",
+}: ScrollRevealProps) {
   const { elementRef, isVisible } = useScrollReveal();
 
   return (
@@ -24,4 +29,4 @@ export function ScrollReveal({ children, delay = 0, className = "" }: ScrollReve
       {children}
     </div>
   );
-}
+});
