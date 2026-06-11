@@ -18,9 +18,10 @@ export interface Article {
     name: string;
   };
   tags: Array<{
-    tag: {
-      name: string;
-    };
+    id: string;
+    name: string;
+    color?: string;
+    slug?: string;
   }>;
   metaTitle?: string;
   metaDescription?: string;
