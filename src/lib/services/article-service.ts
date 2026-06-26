@@ -61,31 +61,30 @@ export class ArticleService {
   }
 
   /**
-   * Get translated tag names for a given language with fallback to original names
+   * Format tags synchronously from Prisma result with multi-language support
    */
-  private static async getTranslatedTags(tagIds: string[], languageCode: string) {
-    if (!db || !tagIds.length) return [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private static formatTags(prismaTags: any[], languageCode: string) {
+    if (!prismaTags) return [];
 
-    try {
-      const tags = await db.tag.findMany({
-        where: { id: { in: tagIds } },
-        include: {
-          translations: {
-            where: { languageCode },
-          },
-        },
-      });
+    return prismaTags
+      .map((at) => {
+        const tag = at.tag;
+        if (!tag) return null;
 
-      return tags.map(tag => ({
-        id: tag.id,
-        name: tag.translations[0]?.name || tag.name || 'Unnamed Tag', // Use translation or fallback to original
-        color: tag.color || '#6366f1', // Default color if none set
-        slug: tag.slug,
-      })).filter(tag => tag.name && tag.name !== 'Unnamed Tag'); // Filter out tags without proper names
-    } catch (error) {
-      console.error("Error fetching translated tags:", error);
-      return [];
-    }
+        // Find translation for the requested language
+        const translation = tag.translations?.find(
+          (t: any) => t.languageCode === languageCode, // eslint-disable-line @typescript-eslint/no-explicit-any
+        );
+
+        return {
+          id: tag.id,
+          name: translation?.name || tag.name || "Unnamed Tag",
+          color: tag.color || "#6366f1",
+          slug: tag.slug,
+        };
+      })
+      .filter((tag) => tag && tag.name && tag.name !== "Unnamed Tag");
   }
   /**
    * Create a new article
@@ -96,7 +95,8 @@ export class ArticleService {
     }
 
     // Prefer provided slug; otherwise generate from title
-    const baseSlug = data.slug && data.slug.trim().length > 0 ? data.slug : generateSlug(data.title || "untitled");
+    const baseSlug =
+      data.slug && data.slug.trim().length > 0 ? data.slug : generateSlug(data.title || "untitled");
 
     // Get existing slugs for this language
     const existingSlugs = await db.article.findMany({
@@ -117,7 +117,8 @@ export class ArticleService {
         content: data.content,
         coverUrl: data.coverUrl,
         status: data.status ?? ArticleStatus.DRAFT,
-        publishedAt: (data.status ?? ArticleStatus.DRAFT) === ArticleStatus.PUBLISHED ? new Date() : undefined,
+        publishedAt:
+          (data.status ?? ArticleStatus.DRAFT) === ArticleStatus.PUBLISHED ? new Date() : undefined,
         metaTitle: data.metaTitle,
         metaDescription: data.metaDescription,
         keywords: data.keywords,
@@ -145,7 +146,7 @@ export class ArticleService {
     return {
       ...article,
       readTime: ArticleService.computeReadTimeFromHtml(article.content || undefined),
-    } as any;
+    } as any; // eslint-disable-line @typescript-eslint/no-explicit-any
   }
 
   /**
@@ -222,17 +223,35 @@ export class ArticleService {
       }
     }
 
-    if (!article) return null as any;
+    if (!article) return null as any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-    // Get translated tags for this language
-    const tagIds = (article as any).tags.map((at: any) => at.tag.id);
-    const translatedTags = await this.getTranslatedTags(tagIds, languageCode);
+    // Refetch with tags included to avoid N+1 and get translations in one go
+    const articleWithTags = await db.article.findUnique({
+      where: { id: (article as any).id }, // eslint-disable-line @typescript-eslint/no-explicit-any
+      include: {
+        author: true,
+        originalLanguage: true,
+        tags: {
+          include: {
+            tag: {
+              include: {
+                translations: {
+                  where: { languageCode },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!articleWithTags) return null as any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
     return {
       ...article,
-      tags: translatedTags,
-      readTime: ArticleService.computeReadTimeFromHtml((article as any).content),
-    } as any;
+      tags: this.formatTags((articleWithTags as any).tags, languageCode), // eslint-disable-line @typescript-eslint/no-explicit-any
+      readTime: ArticleService.computeReadTimeFromHtml((article as any).content), // eslint-disable-line @typescript-eslint/no-explicit-any
+    } as any; // eslint-disable-line @typescript-eslint/no-explicit-any
   }
 
   /**
@@ -318,7 +337,13 @@ export class ArticleService {
           originalLanguage: true,
           tags: {
             include: {
-              tag: true,
+              tag: {
+                include: {
+                  translations: {
+                    where: { languageCode },
+                  },
+                },
+              },
             },
           },
           translations: {
@@ -335,7 +360,7 @@ export class ArticleService {
       db.article.count({ where }),
     ]);
 
-    // Process articles to use translation data if available
+    // Process articles to use translation data if available and format tags
     const processedArticles = articles.map((article) => {
       const translation = article.translations[0];
       const base = translation
@@ -350,8 +375,9 @@ export class ArticleService {
         : article;
       return {
         ...base,
-        readTime: ArticleService.computeReadTimeFromHtml((base as any).content),
-      } as any;
+        tags: this.formatTags((article as any).tags, languageCode), // eslint-disable-line @typescript-eslint/no-explicit-any
+        readTime: ArticleService.computeReadTimeFromHtml((base as any).content), // eslint-disable-line @typescript-eslint/no-explicit-any
+      } as any; // eslint-disable-line @typescript-eslint/no-explicit-any
     });
 
     return {
@@ -410,8 +436,9 @@ export class ArticleService {
     }
 
     // Extract tags and tagIds from data to handle separately
-    const { tags, tagIds, ...restData } = data as any;
-    
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { tags, tagIds, ...restData } = data as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+
     const updateData: Partial<{
       title: string;
       excerpt: string;
@@ -445,7 +472,7 @@ export class ArticleService {
 
         const uniqueSlug = await generateUniqueSlug(
           slug,
-          existingSlugs.map((a) => a.slug || "").filter(Boolean),
+          existingSlugs.map((a: any) => a.slug || "").filter(Boolean), // eslint-disable-line @typescript-eslint/no-explicit-any
         );
 
         updateData.slug = uniqueSlug;
@@ -455,9 +482,9 @@ export class ArticleService {
     // If status is being updated, manage publishedAt accordingly
     if (data.status) {
       if (data.status === ArticleStatus.PUBLISHED) {
-        (updateData as any).publishedAt = new Date();
+        (updateData as any).publishedAt = new Date(); // eslint-disable-line @typescript-eslint/no-explicit-any
       } else if (data.status === ArticleStatus.DRAFT) {
-        (updateData as any).publishedAt = null;
+        (updateData as any).publishedAt = null; // eslint-disable-line @typescript-eslint/no-explicit-any
       }
     }
 
@@ -495,7 +522,7 @@ export class ArticleService {
     return {
       ...updatedArticle,
       readTime: ArticleService.computeReadTimeFromHtml(updatedArticle.content || undefined),
-    } as any;
+    } as any; // eslint-disable-line @typescript-eslint/no-explicit-any
   }
 
   /**
@@ -543,10 +570,10 @@ export class ArticleService {
 
       // Trigger sitemap regeneration
       try {
-        const { SitemapService } = await import('./sitemap-service');
+        const { SitemapService } = await import("./sitemap-service");
         await SitemapService.regenerateSitemaps();
       } catch (sitemapError) {
-        console.warn('Failed to regenerate sitemaps:', sitemapError);
+        console.warn("Failed to regenerate sitemaps:", sitemapError);
         // Don't fail the publish if sitemap generation fails
       }
 
@@ -607,9 +634,28 @@ export class ArticleService {
       languageCode = language?.code || "en";
     }
 
-    // Get translated tags for this language
-    const tagIds = article.tags.map((at) => at.tag.id);
-    const translatedTags = await this.getTranslatedTags(tagIds, languageCode);
+    // Refetch to get tag translations in one go and avoid N+1
+    const articleWithTagTranslations = await db.article.findUnique({
+      where: { id: articleId },
+      include: {
+        tags: {
+          include: {
+            tag: {
+              include: {
+                translations: {
+                  where: { languageCode },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const translatedTags = this.formatTags(
+      (articleWithTagTranslations as any)?.tags, // eslint-disable-line @typescript-eslint/no-explicit-any
+      languageCode,
+    );
 
     // If a specific language is requested and there's a translation, use it
     if (languageId && article.translations.length > 0) {
@@ -624,13 +670,13 @@ export class ArticleService {
         keywords: translation.keywords,
         tags: translatedTags,
         readTime: ArticleService.computeReadTimeFromHtml(translation.content || undefined),
-      } as any;
+      } as any; // eslint-disable-line @typescript-eslint/no-explicit-any
     }
     return {
       ...article,
       tags: translatedTags,
       readTime: ArticleService.computeReadTimeFromHtml(article.content || undefined),
-    } as any;
+    } as any; // eslint-disable-line @typescript-eslint/no-explicit-any
   }
 
   /**
@@ -670,6 +716,12 @@ export class ArticleService {
       where.status = status.toUpperCase() as "DRAFT" | "PUBLISHED";
     }
 
+    // Get language code for tag translations first
+    const language = await db.language.findUnique({
+      where: { id: languageId },
+    });
+    const languageCode = language?.code || "en";
+
     const [articles, total] = await Promise.all([
       db.article.findMany({
         where,
@@ -681,7 +733,13 @@ export class ArticleService {
           originalLanguage: true,
           tags: {
             include: {
-              tag: true,
+              tag: {
+                include: {
+                  translations: {
+                    where: { languageCode },
+                  },
+                },
+              },
             },
           },
           translations: {
@@ -695,38 +753,26 @@ export class ArticleService {
       db.article.count({ where }),
     ]);
 
-    // Get language code for tag translations
-    const language = await db.language.findUnique({
-      where: { id: languageId },
-    });
-    const languageCode = language?.code || "en";
-
     // Process articles to use translation data if available
-    const processedArticles = await Promise.all(
-      articles.map(async (article) => {
-        const translation = article.translations[0];
-        const base = translation
-          ? {
-              ...article,
-              title: translation.title,
-              excerpt: translation.excerpt,
-              metaTitle: translation.metaTitle,
-              metaDescription: translation.metaDescription,
-              keywords: translation.keywords,
-            }
-          : article;
+    const processedArticles = articles.map((article) => {
+      const translation = article.translations[0];
+      const base = translation
+        ? {
+            ...article,
+            title: translation.title,
+            excerpt: translation.excerpt,
+            metaTitle: translation.metaTitle,
+            metaDescription: translation.metaDescription,
+            keywords: translation.keywords,
+          }
+        : article;
 
-        // Get translated tags for this language
-        const tagIds = article.tags.map((at) => at.tag.id);
-        const translatedTags = await this.getTranslatedTags(tagIds, languageCode);
-
-        return {
-          ...base,
-          tags: translatedTags,
-          readTime: ArticleService.computeReadTimeFromHtml((base as any).content),
-        } as any;
-      })
-    );
+      return {
+        ...base,
+        tags: this.formatTags((article as any).tags, languageCode), // eslint-disable-line @typescript-eslint/no-explicit-any
+        readTime: ArticleService.computeReadTimeFromHtml((base as any).content), // eslint-disable-line @typescript-eslint/no-explicit-any
+      } as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+    });
 
     return {
       articles: processedArticles,
@@ -837,7 +883,13 @@ export class ArticleService {
             originalLanguage: true,
             tags: {
               include: {
-                tag: true,
+                tag: {
+                  include: {
+                    translations: {
+                      where: { languageCode },
+                    },
+                  },
+                },
               },
             },
             translations: {
@@ -871,35 +923,30 @@ export class ArticleService {
       };
     }
 
-      // Process articles to include translation data and translated tags
-      const processedArticles = await Promise.all(
-        articles.map(async (article) => {
-          const translation = article.translations[0];
-          
-          // Use translation data if available, otherwise use original
-          const finalTitle = translation?.title || article.title;
-          const finalExcerpt = translation?.excerpt || article.excerpt;
-          const finalContent = translation?.content || article.content;
-          
-          // Get translated tags for this language
-          const tagIds = article.tags.map((at) => at.tag.id);
-          const translatedTags = await this.getTranslatedTags(tagIds, languageCode);
-          
-          return {
-            id: article.id,
-            title: finalTitle,
-            slug: article.slug,
-            excerpt: finalExcerpt || "",
-            content: finalContent || "",
-            coverUrl: article.coverUrl,
-            status: article.status,
-            publishedAt: article.publishedAt?.toISOString() || new Date().toISOString(),
-            author: article.author,
-            tags: translatedTags,
-            readTime: this.computeReadTimeFromHtml(finalContent || undefined),
-          };
-        })
-      );
+    // Process articles to include translation data and translated tags
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const processedArticles = (articles as any[]).map((article) => {
+      const translation = article.translations[0];
+
+      // Use translation data if available, otherwise use original
+      const finalTitle = translation?.title || article.title;
+      const finalExcerpt = translation?.excerpt || article.excerpt;
+      const finalContent = translation?.content || article.content;
+
+      return {
+        id: article.id,
+        title: finalTitle,
+        slug: article.slug,
+        excerpt: finalExcerpt || "",
+        content: finalContent || "",
+        coverUrl: article.coverUrl,
+        status: article.status,
+        publishedAt: article.publishedAt?.toISOString() || new Date().toISOString(),
+        author: article.author,
+        tags: this.formatTags(article.tags, languageCode),
+        readTime: this.computeReadTimeFromHtml(finalContent || undefined),
+      };
+    });
 
     return {
       articles: processedArticles,
