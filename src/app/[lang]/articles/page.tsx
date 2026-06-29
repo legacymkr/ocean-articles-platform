@@ -1,13 +1,14 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { ArticleCard } from "@/components/article-card";
 import { ScrollReveal } from "@/components/scroll-reveal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Search, Filter, Globe } from "lucide-react";
+import { useDebounce } from "@/lib/hooks/use-debounce";
 import { getTextDirection } from "@/lib/rtl";
 import { formatDateForLanguage } from "@/lib/language";
 import { t } from "@/lib/i18n";
@@ -41,13 +42,13 @@ interface ArticleWithTranslation {
 export default function LocalizedArticlesPage() {
   const params = useParams();
   const lang = params.lang as string;
-  
+
   const [articles, setArticles] = useState<ArticleWithTranslation[]>([]);
-  const [filteredArticles, setFilteredArticles] = useState<ArticleWithTranslation[]>([]);
   const [availableTags, setAvailableTags] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  
+
   const [searchQuery, setSearchQuery] = useState("");
+  const debouncedSearchQuery = useDebounce(searchQuery, 300);
   const [selectedTag, setSelectedTag] = useState("ALL");
   const [error, setError] = useState<string | null>(null);
 
@@ -62,16 +63,15 @@ export default function LocalizedArticlesPage() {
         // Fetch articles and tags in parallel
         const [articlesResponse, tagsResponse] = await Promise.all([
           fetch(`/api/articles?lang=${lang}&status=published`),
-          fetch(`/api/tags/translate?lang=${lang}`)
+          fetch(`/api/tags/translate?lang=${lang}`),
         ]);
-        
+
         if (!articlesResponse.ok) {
           throw new Error("Failed to fetch articles");
         }
 
         const articlesData = await articlesResponse.json();
         setArticles(articlesData.articles || []);
-        setFilteredArticles(articlesData.articles || []);
 
         // Tags are optional - don't fail if they don't load
         if (tagsResponse.ok) {
@@ -91,20 +91,20 @@ export default function LocalizedArticlesPage() {
     }
   }, [lang]);
 
-  // Filter articles based on search and tag
-  useEffect(() => {
+  // Filter articles based on search and tag - memoized for performance
+  const filteredArticles = useMemo(() => {
     let filtered = articles;
 
     // Search filter
-    if (searchQuery.trim()) {
-      const query = searchQuery.toLowerCase();
+    if (debouncedSearchQuery.trim()) {
+      const query = debouncedSearchQuery.toLowerCase();
       filtered = filtered.filter((article) => {
         const title = article.translation?.title || article.title;
         const excerpt = article.translation?.excerpt || article.excerpt;
         return (
           title.toLowerCase().includes(query) ||
           excerpt.toLowerCase().includes(query) ||
-          article.tags.some(tag => tag.name.toLowerCase().includes(query))
+          article.tags.some((tag) => tag.name.toLowerCase().includes(query))
         );
       });
     }
@@ -112,16 +112,16 @@ export default function LocalizedArticlesPage() {
     // Tag filter
     if (selectedTag !== "ALL") {
       // Find the original tag name from the translated tag
-      const selectedTagData = availableTags.find(tag => tag.name === selectedTag);
+      const selectedTagData = availableTags.find((tag) => tag.name === selectedTag);
       const originalTagName = selectedTagData?.originalName || selectedTag;
-      
-      filtered = filtered.filter(article => 
-        article.tags.some(tag => tag.name === originalTagName || tag.name === selectedTag)
+
+      filtered = filtered.filter((article) =>
+        article.tags.some((tag) => tag.name === originalTagName || tag.name === selectedTag),
       );
     }
 
-    setFilteredArticles(filtered);
-  }, [articles, searchQuery, selectedTag]);
+    return filtered;
+  }, [articles, debouncedSearchQuery, selectedTag, availableTags]);
 
   if (isLoading) {
     return (
@@ -214,9 +214,7 @@ export default function LocalizedArticlesPage() {
           <ScrollReveal delay={300}>
             <div className="text-center py-16">
               <p className="text-destructive mb-4">{error}</p>
-              <Button onClick={() => window.location.reload()}>
-                Try Again
-              </Button>
+              <Button onClick={() => window.location.reload()}>Try Again</Button>
             </div>
           </ScrollReveal>
         )}
