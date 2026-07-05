@@ -1,8 +1,9 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { ArticleCard } from "@/components/article-card";
+import { useDebounce } from "@/lib/hooks/use-debounce";
 import { ScrollReveal } from "@/components/scroll-reveal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -43,11 +44,11 @@ export default function LocalizedArticlesPage() {
   const lang = params.lang as string;
   
   const [articles, setArticles] = useState<ArticleWithTranslation[]>([]);
-  const [filteredArticles, setFilteredArticles] = useState<ArticleWithTranslation[]>([]);
   const [availableTags, setAvailableTags] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   
   const [searchQuery, setSearchQuery] = useState("");
+  const debouncedSearchQuery = useDebounce(searchQuery, 300);
   const [selectedTag, setSelectedTag] = useState("ALL");
   const [error, setError] = useState<string | null>(null);
 
@@ -71,7 +72,6 @@ export default function LocalizedArticlesPage() {
 
         const articlesData = await articlesResponse.json();
         setArticles(articlesData.articles || []);
-        setFilteredArticles(articlesData.articles || []);
 
         // Tags are optional - don't fail if they don't load
         if (tagsResponse.ok) {
@@ -91,13 +91,13 @@ export default function LocalizedArticlesPage() {
     }
   }, [lang]);
 
-  // Filter articles based on search and tag
-  useEffect(() => {
+  // Filter articles based on search and tag - memoized to prevent redundant calculations
+  const filteredArticles = useMemo(() => {
     let filtered = articles;
 
-    // Search filter
-    if (searchQuery.trim()) {
-      const query = searchQuery.toLowerCase();
+    // Search filter - uses debounced value to prevent lag during typing
+    if (debouncedSearchQuery.trim()) {
+      const query = debouncedSearchQuery.toLowerCase();
       filtered = filtered.filter((article) => {
         const title = article.translation?.title || article.title;
         const excerpt = article.translation?.excerpt || article.excerpt;
@@ -120,8 +120,8 @@ export default function LocalizedArticlesPage() {
       );
     }
 
-    setFilteredArticles(filtered);
-  }, [articles, searchQuery, selectedTag]);
+    return filtered;
+  }, [articles, debouncedSearchQuery, selectedTag]);
 
   if (isLoading) {
     return (
